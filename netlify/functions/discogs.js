@@ -36,6 +36,27 @@ export async function handler(event) {
     });
 
     const text = await res.text();
+
+    // A 401 can mean two very different things:
+    //   (a) the user's collection is private, or
+    //   (b) OUR token is dead (revoked/expired), which breaks every visitor.
+    // Ask Discogs "who am I?" with our token to tell them apart.
+    if (res.status === 401) {
+      const who = await fetch("https://api.discogs.com/oauth/identity", {
+        headers: {
+          Authorization: `Discogs token=${token}`,
+          "User-Agent": "discovers-better/1.0 (+netlify)",
+          Accept: "application/json",
+        },
+      });
+      if (who.status === 401) {
+        return json(503, {
+          error: "server_token_invalid",
+          details: "The site's DISCOGS_TOKEN was rejected by Discogs. Generate a new token and update it in Netlify.",
+        });
+      }
+    }
+
     if (!res.ok) {
       // pass through useful error details
       return json(res.status, {

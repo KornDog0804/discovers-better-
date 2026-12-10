@@ -492,6 +492,11 @@ async function discogsFetchCollectionPage(username, page, perPage) {
     // Plain-English messages for the errors real visitors actually hit.
     // 401/403 = Discogs refuses to share the collection (it's set to private).
     // 404 = that username doesn't exist.
+    if (res.status === 503 && txt.includes("server_token_invalid")) {
+      throw new Error(
+        "VinylWall can't reach Discogs right now (the site's connection key needs refreshing). Please try again later."
+      );
+    }
     if (res.status === 401 || res.status === 403) {
       throw new Error(
         "This collection looks private. In Discogs, open Settings → Privacy, make your collection public, then hit Load again."
