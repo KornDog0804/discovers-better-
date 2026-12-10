@@ -1017,6 +1017,36 @@ async function downloadCollectionImage() {
       c.style.borderRadius = layout.tile >= 48 ? "10px" : "8px";
     }
 
+    // Branded footer band: every shared image carries the site name.
+    // (Added AFTER the tile sizing loop so it isn't resized like a cover.)
+    const footerH = Math.max(70, Math.round(layout.width * 0.045));
+    const footer = document.createElement("div");
+    footer.style.gridColumn = "1 / -1";
+    footer.style.height = `${footerH}px`;
+    footer.style.display = "flex";
+    footer.style.alignItems = "center";
+    footer.style.justifyContent = "space-between";
+    footer.style.padding = `0 ${Math.round(footerH * 0.5)}px`;
+    footer.style.boxSizing = "border-box";
+    footer.style.background = "#0b0b0e";
+    footer.style.color = "#e9e3ff";
+    footer.style.fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
+    footer.style.fontWeight = "700";
+    footer.style.fontSize = `${Math.round(footerH * 0.34)}px`;
+    footer.style.letterSpacing = "0.08em";
+
+    const left = document.createElement("span");
+    left.textContent = `${items.length} RECORDS • VINYL THERAPY NEVER DIES`;
+
+    const right = document.createElement("span");
+    right.textContent = "vinyltherapy.org";
+    right.style.color = "#b48cff";
+
+    footer.appendChild(left);
+    footer.appendChild(right);
+    inner.appendChild(footer);
+    inner.style.height = `${layout.height + footerH}px`;
+
     await waitForExportImages(stage, 12000);
 
     // eslint-disable-next-line no-undef
@@ -1029,8 +1059,8 @@ async function downloadCollectionImage() {
       imageTimeout: 12000,
     });
 
-    const username = (els.username?.value || "collection").trim() || "collection";
-    const filename = `vinylwall-${username}-${items.length}-${Date.now()}.jpg`;
+    // No username in the filename: shared images stay anonymous.
+    const filename = `vinylwall-${items.length}-records.jpg`;
 
     const quality =
       items.length >= 1000 ? 0.76 :
