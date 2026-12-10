@@ -574,11 +574,17 @@ function createObserver() {
 // -------------------- OPEN DISCOGS --------------------
 function openDiscogs(url) {
   if (!url) return;
-  try {
-    const w = window.open(url, "_blank", "noopener,noreferrer");
-    if (w) return;
-  } catch {}
-  location.href = url;
+  // Open in a NEW tab only. We click a temporary link instead of using
+  // window.open(): with "noopener" the browser returns null, which the old
+  // code mistook for a blocked popup and then ALSO navigated this tab away
+  // (that's what made you swipe back several times to reach the wall).
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 // -------------------- MODAL --------------------
