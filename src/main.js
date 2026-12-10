@@ -489,14 +489,18 @@ async function discogsFetchCollectionPage(username, page, perPage) {
   if (res.status === 429) throw new Error("Rate limited (429).");
   const txt = await res.text().catch(() => "");
   if (!res.ok) {
-    try {
-      const j = JSON.parse(txt);
+    // Plain-English messages for the errors real visitors actually hit.
+    // 401/403 = Discogs refuses to share the collection (it's set to private).
+    // 404 = that username doesn't exist.
+    if (res.status === 401 || res.status === 403) {
       throw new Error(
-        j?.error ? `${j.error}${j.details ? ` — ${j.details}` : ""}` : `Server error ${res.status}`
+        "This collection looks private. In Discogs, open Settings → Privacy, make your collection public, then hit Load again."
       );
-    } catch {
-      throw new Error(`Server error ${res.status}. ${txt.slice(0, 160)}`);
     }
+    if (res.status === 404) {
+      throw new Error("Couldn't find that Discogs username. Check the spelling and try again.");
+    }
+    throw new Error(`Something went wrong talking to Discogs (error ${res.status}). Try again in a minute.`);
   }
 
   return JSON.parse(txt);
