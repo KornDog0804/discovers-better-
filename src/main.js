@@ -489,14 +489,23 @@ async function discogsFetchCollectionPage(username, page, perPage) {
   if (res.status === 429) throw new Error("Rate limited (429).");
   const txt = await res.text().catch(() => "");
   if (!res.ok) {
-    try {
-      const j = JSON.parse(txt);
+    // Plain-English messages for the errors real visitors actually hit.
+    // 401/403 = Discogs refuses to share the collection (it's set to private).
+    // 404 = that username doesn't exist.
+    if (res.status === 503 && txt.includes("server_token_invalid")) {
       throw new Error(
-        j?.error ? `${j.error}${j.details ? ` — ${j.details}` : ""}` : `Server error ${res.status}`
+        "VinylWall can't reach Discogs right now (the site's connection key needs refreshing). Please try again later."
       );
-    } catch {
-      throw new Error(`Server error ${res.status}. ${txt.slice(0, 160)}`);
     }
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        "This collection looks private. In Discogs, open Settings → Privacy, make your collection public, then hit Load again."
+      );
+    }
+    if (res.status === 404) {
+      throw new Error("Couldn't find that Discogs username. Check the spelling and try again.");
+    }
+    throw new Error(`Something went wrong talking to Discogs (error ${res.status}). Try again in a minute.`);
   }
 
   return JSON.parse(txt);
@@ -1017,6 +1026,36 @@ async function downloadCollectionImage() {
       c.style.borderRadius = layout.tile >= 48 ? "10px" : "8px";
     }
 
+    // Branded footer band: every shared image carries the site name.
+    // (Added AFTER the tile sizing loop so it isn't resized like a cover.)
+    const footerH = Math.max(70, Math.round(layout.width * 0.045));
+    const footer = document.createElement("div");
+    footer.style.gridColumn = "1 / -1";
+    footer.style.height = `${footerH}px`;
+    footer.style.display = "flex";
+    footer.style.alignItems = "center";
+    footer.style.justifyContent = "space-between";
+    footer.style.padding = `0 ${Math.round(footerH * 0.5)}px`;
+    footer.style.boxSizing = "border-box";
+    footer.style.background = "#0b0b0e";
+    footer.style.color = "#e9e3ff";
+    footer.style.fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif";
+    footer.style.fontWeight = "700";
+    footer.style.fontSize = `${Math.round(footerH * 0.34)}px`;
+    footer.style.letterSpacing = "0.08em";
+
+    const left = document.createElement("span");
+    left.textContent = `${items.length} RECORDS • VINYL THERAPY NEVER DIES`;
+
+    const right = document.createElement("span");
+    right.textContent = "vinyltherapy.org";
+    right.style.color = "#b48cff";
+
+    footer.appendChild(left);
+    footer.appendChild(right);
+    inner.appendChild(footer);
+    inner.style.height = `${layout.height + footerH}px`;
+
     await waitForExportImages(stage, 12000);
 
     // eslint-disable-next-line no-undef
@@ -1029,8 +1068,8 @@ async function downloadCollectionImage() {
       imageTimeout: 12000,
     });
 
-    const username = (els.username?.value || "collection").trim() || "collection";
-    const filename = `vinylwall-${username}-${items.length}-${Date.now()}.jpg`;
+    // No username in the filename: shared images stay anonymous.
+    const filename = `vinylwall-${items.length}-records.jpg`;
 
     const quality =
       items.length >= 1000 ? 0.76 :
